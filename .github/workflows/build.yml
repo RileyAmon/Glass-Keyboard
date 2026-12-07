@@ -1,40 +1,59 @@
 name: Build APK
+
 on:
   push:
     branches: [main, master]
   workflow_dispatch:
+
 permissions:
   contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: android-actions/setup-android@v3
+
       - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.7'
+
       - name: Locate project
         run: |
           if [ -f GlassKeyboard.zip ]; then
-            mkdir -p "$RUNNER_TEMP/proj" && unzip -q -o GlassKeyboard.zip -d "$RUNNER_TEMP/proj"
-            echo "DIR=$RUNNER_TEMP/proj" >> "$GITHUB_ENV"
+            mkdir -p "$RUNNER_TEMP/proj"
+            unzip -q -o GlassKeyboard.zip -d "$RUNNER_TEMP/proj"
+            if [ ! -f "$RUNNER_TEMP/proj/gradlew" ] && [ ! -f "$RUNNER_TEMP/proj/settings.gradle" ] && [ ! -f "$RUNNER_TEMP/proj/settings.gradle.kts" ]; then
+              nested=$(find "$RUNNER_TEMP/proj" -mindepth 1 -maxdepth 2 -name "settings.gradle*" -o -name "gradlew" | head -n 1)
+              if [ -n "$nested" ]; then
+                echo "DIR=$(dirname "$nested")" >> "$GITHUB_ENV"
+              else
+                echo "DIR=$RUNNER_TEMP/proj" >> "$GITHUB_ENV"
+              fi
+            else
+              echo "DIR=$RUNNER_TEMP/proj" >> "$GITHUB_ENV"
+            fi
           else
             echo "DIR=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
           fi
+
       - name: Build debug APK
-        run: cd "$DIR" && gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          cd "$DIR"
+          if [ -f ./gradlew ]; then
+            chmod +x ./gradlew
+            ./gradlew assembleDebug --no-daemon --stacktrace
+          else
+            gradle assembleDebug --no-daemon --stacktrace
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: GlassKeyboard-apk
           path: ${{ env.DIR }}/app/build/outputs/apk/debug/app-debug.apk
-      - uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: Latest build
-          prerelease: true
-          files: ${{ env.DIR }}/app/build/outputs/apk/debug/app-debug.apk
+
