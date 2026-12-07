@@ -19,8 +19,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Locate project
@@ -29,7 +27,7 @@ jobs:
             mkdir -p "$RUNNER_TEMP/proj"
             unzip -q -o GlassKeyboard.zip -d "$RUNNER_TEMP/proj"
             if [ ! -f "$RUNNER_TEMP/proj/gradlew" ] && [ ! -f "$RUNNER_TEMP/proj/settings.gradle" ] && [ ! -f "$RUNNER_TEMP/proj/settings.gradle.kts" ]; then
-              nested=$(find "$RUNNER_TEMP/proj" -mindepth 1 -maxdepth 2 -name "settings.gradle*" -o -name "gradlew" | head -n 1)
+              nested=$(find "$RUNNER_TEMP/proj" -mindepth 1 -maxdepth 2 \( -name "settings.gradle*" -o -name "gradlew" \) | head -n 1)
               if [ -n "$nested" ]; then
                 echo "DIR=$(dirname "$nested")" >> "$GITHUB_ENV"
               else
@@ -56,4 +54,3 @@ jobs:
         with:
           name: GlassKeyboard-apk
           path: ${{ env.DIR }}/app/build/outputs/apk/debug/app-debug.apk
-
